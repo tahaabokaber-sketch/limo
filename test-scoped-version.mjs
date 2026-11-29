@@ -1,0 +1,38 @@
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { DRV } from './test-docs.mjs';
+const DB='/tmp/sv.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const srv=spawn('node',['app/server.mjs'],{env:{...process.env,PORT:'8887',MEAD_DB:DB,MEAD_DEMO:'1',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const base='http://localhost:8887/api'; let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const api=async(m,path,{token,body}={})=>{const r=await fetch(base+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return{status:r.status,json:await r.json().catch(()=>({}))}};
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).json.token;
+const mkD=async(n,ph)=>{const a=await api('POST','/auth/driver/apply',{body:{...DRV,name:n,phone:ph,password:'driver1x-longpass-2026'}});await api('POST',`/admin/drivers/${a.json.user.id}/status`,{token:adm,body:{status:'approved'}});const l=await api('POST','/auth/login',{body:{identifier:ph,password:'driver1x-longpass-2026'}});return{id:a.json.user.id,t:l.json.token}};
+const mkP=async(n,ph)=>{const r=await api('POST','/auth/register',{body:{role:'passenger',name:n,phone:ph,password:'pass123x-longpass-2026',method:'فودافون كاش'}});return{id:r.json.user.id,t:r.json.token}};
+const dA=await mkD('أحمد محمود علي','01033333333'), dB=await mkD('محمد السيد حسن','01044444444');
+const p1=await mkP('سارة محمد أحمد','01077777777'), p2=await mkP('يوسف علي حسن','01066666666');
+const who={admin:adm,dA:dA.t,dB:dB.t,p1:p1.t,p2:p2.t};
+const snap=async()=>{const o={};for(const [k,t] of Object.entries(who))o[k]=(await api('GET','/version',{token:t})).json.a;return o};
+const diff=(a,b)=>{const o={};for(const k of Object.keys(a))o[k]=Object.keys(a[k]||{}).filter(x=>b[k]&&a[k][x]!==b[k][x]);return o};
+const expect=async(name,fn,exp)=>{const a=await snap();const r=await fn();const b=await snap();const d=diff(a,b);
+  for(const [who,areas] of Object.entries(exp)){ok(areas.every(x=>d[who].includes(x)),`${name}: ${who} sees ${areas.join(',')} change (got ${d[who].join(',')||'none'})`)}
+  for(const w of Object.keys(d)){const allowed=exp[w]||[];const extra=d[w].filter(x=>!allowed.includes(x));ok(!extra.length,`${name}: ${w} not disturbed by ${extra.join(',')}`)}
+  return r};
+const tm=new Date(Date.now()+864e5).toISOString().slice(0,10);
+const tr=(await expect('driverA creates trip',()=>api('POST','/trips',{token:dA.t,body:{from:'جهينة',to:'الكوامل',date:tm,time:'08:00',end:'09:00'}}),{admin:['trips'],dA:['trips'],p1:['trips'],p2:['trips']})).json.trips[0];
+const bk=(await expect('p1 books with receipt',()=>api('POST','/bookings',{token:p1.t,body:{trip_id:tr.id,stop:tr.stops[0].name,seats:2,name:'سارة محمد أحمد',phone:'01077777777',sender:'01077777777',receipt:PNG}}),{admin:['bookings','trips'],dA:['bookings','trips'],p1:['bookings','trips'],p2:['trips']})).json.booking;
+await expect('admin approves payment',()=>api('POST',`/bookings/${bk.id}/review`,{token:adm,body:{status:'approved'}}),{admin:['bookings','trips'],dA:['bookings','trips'],p1:['bookings','trips'],p2:['trips']});
+await expect('p2 files complaint (private)',()=>api('POST','/complaints',{token:p2.t,body:{text:'شكوى تجربة'}}),{admin:['complaints'],p2:['complaints']});
+await expect('admin changes settings',()=>api('PUT','/settings',{token:adm,body:{values:{'routeFare:جهينة|الكوامل':36}}}),{admin:['settings'],dA:['settings'],dB:['settings'],p1:['settings'],p2:['settings']});
+await expect('new passenger registers',()=>mkP('عميل جديد تجربة','01055550000'),{admin:['users']});
+await expect('dA starts trip',()=>api('POST',`/trips/${tr.id}/start`,{token:dA.t}),{admin:['trips','bookings'],dA:['trips','bookings'],p1:['trips','bookings'],p2:['trips']});
+await expect('dA arrives',()=>api('POST',`/trips/${tr.id}/arrive`,{token:dA.t,body:{stop:tr.stops[tr.stops.length-1].name}}),{admin:['trips','bookings'],dA:['trips','bookings'],p1:['trips','bookings'],p2:['trips']});
+await expect('dA ends trip',()=>api('POST',`/trips/${tr.id}/end`,{token:dA.t}),{admin:['trips','bookings'],dA:['trips','bookings'],p1:['trips','bookings'],p2:['trips']});
+await expect('admin confirms end',()=>api('POST',`/trips/${tr.id}/confirm-end`,{token:adm}),{admin:['trips','bookings','ledger','withdrawals','weeks'],dA:['trips','bookings','ledger','withdrawals'],p1:['trips','bookings'],p2:['trips']});
+await expect('dA withdrawal request',()=>api('POST','/withdrawals',{token:dA.t,body:{amount:30,method:'فودافون كاش',dest:'01033333333'}}),{admin:['withdrawals'],dA:['withdrawals','ledger']});
+await expect('admin closes week',()=>api('POST','/admin/weeks/close',{token:adm}),{admin:['weeks','ledger']});
+await expect('seen/mark changes nothing',()=>api('POST','/seen/mark',{token:adm,body:{key:'k',ids:['x']}}),{});
+await expect('dB edits profile',()=>api('PATCH','/me',{token:dB.t,body:{car:'هايس',plate:'ABC 123'}}),{admin:['users','trips'],dB:['me','trips'],dA:['trips'],p1:['trips'],p2:['trips']});
+await expect('unknown/odd write falls back to everything',async()=>api('DELETE','/me',{token:p2.t}),{admin:['me','settings','trips','complaints','bookings','users','withdrawals','ledger','weeks'],dA:['me','settings','trips','complaints','bookings','ledger','withdrawals'],dB:['me','settings','trips','complaints','bookings','ledger','withdrawals'],p1:['me','settings','trips','complaints','bookings']});
+console.log(`scoped-version: ${p} passed, ${f} failed`); srv.kill(); process.exit(f?1:0);

@@ -1,0 +1,42 @@
+// معاينة الإيصال بالنقر تحت CSP الحقيقي (خادم محلي، حسابات اختبار ذاتية)
+import { DRV } from '../test-docs.mjs';
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+const PORT = 8797; for (const s of ['', '-wal', '-shm']) rmSync('/tmp/mead-rcpt.db' + s, { force: true });
+const srv = spawn('node', ['../app/server.mjs'], { env: { ...process.env, PORT: String(PORT), MEAD_DB: '/tmp/mead-rcpt.db', MEAD_DEMO: '1', MEAD_ADMIN_PHONE: '01000000000', MEAD_ADMIN_PASSWORD: 'admin-demo-123', MEAD_STATIC: process.cwd() + '/dist' }, stdio: 'pipe' });
+process.on('exit', () => srv.kill());
+await new Promise(r => setTimeout(r, 900));
+const base = `http://localhost:${PORT}`;
+const api = (m, p, { token, body } = {}) => fetch(base + '/api' + p, { method: m, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }));
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const adm = (await api('POST', '/auth/login', { body: { identifier: '01000000000', password: 'admin-demo-123' } })).json.token;
+const d = (await api('POST', '/auth/driver/apply', { body: { ...DRV, name: 'سائق اختبار', phone: '01033333399', password: 'driver1x-longpass-2026' } })).json.user;
+await api('POST', `/admin/drivers/${d.id}/status`, { token: adm, body: { status: 'approved' } });
+const dl = (await api('POST', '/auth/login', { body: { identifier: '01033333399', password: 'driver1x-longpass-2026' } })).json;
+const tm = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const trip = (await api('POST', '/trips', { token: dl.token, body: { from: 'جهينة', to: 'الكوامل', date: tm, time: '08:00', end: '09:00' } })).json.trips[0];
+const pl = (await api('POST', '/auth/register', { body: { role: 'passenger', name: 'راكب اختبار', phone: '01077777799', password: 'pass123x-longpass-2026', method: 'فودافون كاش' } })).json;
+const bk = await api('POST', '/bookings', { token: pl.token, body: { trip_id: trip.id, stop: trip.stops[0].name, seats: 1, name: 'راكب اختبار', phone: '01077777799', sender: '01077777799', receipt: PNG } });
+console.log('booking status', bk.status);
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 900 });
+const viol = [], errs = [];
+await p.evaluateOnNewDocument(() => { window.__v = []; document.addEventListener('securitypolicyviolation', e => window.__v.push(e.violatedDirective + ' ' + e.blockedURI)); });
+p.on('pageerror', e => errs.push(e.message));
+await p.goto(base, { waitUntil: 'networkidle0' });
+await p.type('input[autocomplete="username"]', '01000000000'); await p.type('input[type="password"]', 'admin-demo-123');
+await p.evaluate(() => [...document.querySelectorAll('form button')].find(x => /^دخول$/.test(x.textContent.trim()))?.click()); await sleep(1800);
+let clicked = null;
+const labels = await p.evaluate(() => [...document.querySelectorAll('.mead-sidebar button, .mead-sidebar a, nav button, nav a')].map(x => x.textContent.trim()));
+for (let i = 0; i < labels.length && !clicked; i++) {
+  await p.evaluate(i => [...document.querySelectorAll('.mead-sidebar button, .mead-sidebar a, nav button, nav a')][i]?.click(), i); await sleep(900);
+  clicked = await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find(x => /معاينة إيصال التحويل/.test(x.textContent)); if (x) { x.click(); return true; } return null; });
+}
+await sleep(1200);
+const r = await p.evaluate(() => { const i = document.querySelector('.mead-modal img.mead-document'); return i ? { src: i.src.slice(0, 5), w: i.naturalWidth, complete: i.complete } : null; });
+await p.screenshot({ path: '/downloads/receipt-preview-csp.png' });
+const v = await p.evaluate(() => window.__v);
+console.log(JSON.stringify({ clicked, img: r, cspViolations: v, pageErrors: errs, labels }));
+await b.close(); process.exit(0);

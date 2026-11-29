@@ -1,0 +1,150 @@
+/* Limo: هوية وتصميم، أزرق وعنابي. تُحمَّل بعد style.css وتعيد تعريف الألوان والمكوّنات */
+.mead-app{--bg-canvas:#F6F8FD;--bg-surface:#FFFFFF;--bg-elevated:#EEF1F9;--text-primary:#121A33;--text-secondary:#3E4A6B;--text-muted:#56627F;--border-color:#DCE2F0;--brand-primary:#2347C5;--brand-accent:#B02A55;--brand-deep:#0E1B54;--brand-soft:#E4EBFC;--success-bg:#E1F0F0;--success-text:#1D5A5C;--warn-bg:#FFF0D6;--warn-text:#7A4300;--danger-bg:#FDECEA;--danger-text:#B3322B;--sk-shadow:0 8px 28px rgba(14,27,84,.09);--sk-radius:22px}
+.mead-app[data-theme=dark]{--bg-canvas:#0B1022;--bg-surface:#141B33;--bg-elevated:#1C2544;--text-primary:#EEF1FA;--text-secondary:#B9C3E0;--text-muted:#8E9AC0;--border-color:#28325A;--brand-primary:#8FADFF;--brand-accent:#8FADFF;--brand-deep:#1B2A5E;--brand-soft:#1E2A52;--success-bg:#12302F;--success-text:#8FD6D6;--warn-bg:#3A2B12;--warn-text:#FFD98A;--danger-bg:#3B2329;--danger-text:#FFACA5;--sk-shadow:0 8px 28px rgba(0,0,0,.35)}
+.mead-app{font-family:'IBM Plex Sans Arabic','Cairo',Tahoma,sans-serif}
+.mead-app h1,.mead-app h2,.mead-app h3{font-family:'Cairo','IBM Plex Sans Arabic',sans-serif;color:var(--text-primary)}
+.mead-mobile-app,.mead-mobile-app::backdrop{background:var(--bg-canvas,#F6F8FD)}
+/* بطاقات */
+.mead-app .mead-card,.mead-app .mead-datatable,.mead-app article.mead-trip,.mead-app .mead-stat{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:var(--sk-radius);box-shadow:var(--sk-shadow)}
+.mead-app .mead-stat{border-inline-start:0;box-shadow:var(--sk-shadow)}
+.mead-app .mead-prof-stats div{background:var(--brand-soft);border-radius:18px}
+/* أزرار */
+.mead-app .mead-btn,.mead-app button.mead-btn{background:linear-gradient(135deg,#3F6BF0,#2347C5 55%,#1A339A);color:#fff;border:0;border-radius:16px;min-height:48px;font-weight:700;box-shadow:0 8px 18px rgba(35,71,197,.28)}
+.mead-app .mead-btn.secondary,.mead-app .mead-btn-secondary,.mead-app button.mead-btn.secondary{background:var(--bg-surface);color:var(--brand-primary);border:1.5px solid var(--border-color);box-shadow:none}
+.mead-app .mead-btn.danger{background:var(--danger-bg);color:var(--danger-text);border:1.5px solid transparent;box-shadow:none}
+.mead-app .mead-whatsapp{background:#15803D}
+/* حقول */
+.mead-app .mead-field input,.mead-app .mead-field select,.mead-app .mead-field textarea,.mead-app input[type=text],.mead-app input[type=tel],.mead-app input[type=password],.mead-app input[type=email],.mead-app input[type=date],.mead-app input[type=time],.mead-app select,.mead-app textarea{border-radius:14px;border:1.5px solid var(--border-color);background:var(--bg-surface);min-height:48px}
+.mead-app input:focus,.mead-app select:focus,.mead-app textarea:focus{border-color:var(--brand-primary);outline:none;box-shadow:0 0 0 4px rgba(35,71,197,.18)}
+/* شارات */
+.mead-app .mead-badge{border-radius:999px;font-weight:700}
+/* الشريط العلوي (الجلسة) */
+.mead-v2 .mead-rolebar{background:linear-gradient(90deg,#0E1B54,#1A2F86);color:#EAF0FE}
+.mead-v2 .mead-rolebar small{color:#C9D6F5}
+.mead-v2 .mead-role-buttons{background:#ffffff1c;border-color:#ffffff2a}
+.mead-v2 .mead-role-buttons button.active{background:#fff;color:#0E1B54}
+.mead-live-dot{background:#8FD6D6!important}
+/* الشعار */
+.mead-logo{color:var(--brand-deep)}.mead-logo>span{background:none!important;width:47px;height:47px;padding:0;box-shadow:0 6px 16px rgba(35,71,197,.3);border-radius:14px}.mead-logo>span .sk-mark{width:47px;height:47px;display:block}
+.mead-mobile-brand{display:inline-flex;align-items:center;gap:8px;color:var(--brand-deep)}.mead-mobile-brand b{font-family:'Cairo',sans-serif;font-size:22px;font-weight:800}
+.mead-login-logo{background:none!important;width:46px;height:46px;border-radius:14px;overflow:hidden;box-shadow:0 6px 16px rgba(35,71,197,.3)}
+.mead-app[data-theme=dark] .mead-logo,.mead-app[data-theme=dark] .mead-mobile-brand{color:#EEF1FA}
+.mead-sidebar{background:var(--bg-surface);border-inline-end:1px solid var(--border-color)}
+.mead-sidebar nav button{border-radius:16px;min-height:50px}
+.mead-sidebar nav button.active{background:var(--brand-soft);color:var(--brand-primary);box-shadow:none}
+.mead-sidebar-note{background:var(--brand-soft);border:0;border-radius:18px}
+.mead-topline{background:transparent;border-bottom:0}
+/* هيرو الحجز: بطاقة خضراء كبيرة */
+.mead-booking-intro{position:relative;overflow:hidden;background:linear-gradient(150deg,#2347C5 0%,#162E85 50%,#0E1B54 100%);color:#fff;border-radius:30px;padding:26px 22px;box-shadow:0 18px 40px rgba(14,27,84,.28)}
+.mead-booking-intro:before,.mead-booking-intro:after{content:"";position:absolute;border-radius:50%;border:26px solid #ffffff14;pointer-events:none}
+.mead-booking-intro:before{width:190px;height:190px;inset-inline-end:-60px;top:-70px}.mead-booking-intro:after{width:140px;height:140px;inset-inline-start:-50px;bottom:-60px}
+.mead-booking-intro h1,.mead-booking-intro h1 em{color:#fff}.mead-booking-intro h1 em{font-style:normal;background:none;color:#FFC2D4}
+.mead-booking-intro p{color:#E4EBFC}
+.mead-booking-intro .mead-kicker{color:#FFC2D4}
+.mead-booking-intro .mead-service-facts span{background:#ffffff1f;color:#fff;border-radius:999px;padding:5px 12px;border:1px solid #ffffff26}
+.mead-booking-intro .mead-route-sketch{background:#ffffff14;border-radius:22px;color:#fff}.mead-booking-intro .mead-route-sketch small,.mead-booking-intro .mead-map-origin,.mead-booking-intro .mead-map-dest{color:#E4EBFC}
+.mead-booking-intro .mead-route-sketch svg [fill="var(--brand-primary)"]{fill:#fff}
+.mead-search{border-radius:26px;box-shadow:0 14px 36px rgba(14,27,84,.14)}
+.mead-search-icon{background:var(--brand-soft)!important;color:var(--brand-primary)!important;border-radius:16px}
+/* خطوط سريعة كبطاقات */
+.mead-quick-routes{display:flex;gap:10px;overflow:auto;padding:4px 2px 10px;scrollbar-width:none}.mead-quick-routes>span{align-self:center;font-weight:800;white-space:nowrap}
+.mead-quick-routes button{flex:0 0 auto;border-radius:18px;border:1.5px solid var(--border-color);background:var(--bg-surface);color:var(--text-primary);padding:12px 16px;font-weight:700;box-shadow:var(--sk-shadow);min-height:48px}
+.mead-quick-routes button.active{background:var(--brand-primary);color:#fff;border-color:transparent}
+/* التبويبات والخطوات */
+.mead-tabs{background:var(--brand-soft);border-radius:18px;padding:5px;border:0;gap:4px}
+.mead-tabs button{border-radius:14px;border:0;background:transparent;font-weight:700}.mead-tabs button.active{background:var(--brand-primary);color:#fff;box-shadow:0 6px 14px rgba(35,71,197,.3)}
+.mead-app[data-theme=dark] .mead-tabs button.active{color:#052018}
+/* بطاقة الرحلة */
+article.mead-trip .mead-time-block b,article.mead-trip .mead-depart{color:var(--brand-primary)}
+.mead-trip-top .mead-price,.mead-price{color:var(--brand-primary)}
+.mead-seat-dots i,.mead-seat-strip i{border-radius:50%}
+/* الحساب: بطاقة الملف + قائمة الإدارة (بنية «حسابي») */
+.sk-back{margin-bottom:12px;border-radius:14px}
+.sk-profile{position:relative;overflow:hidden;background:linear-gradient(150deg,#2347C5,#162E85 50%,#0E1B54);color:#fff;border-radius:30px;padding:22px 18px 18px;box-shadow:0 18px 40px rgba(14,27,84,.28);margin:6px 0 18px}
+.sk-profile:before,.sk-profile:after{content:"";position:absolute;border-radius:50%;border:24px solid #ffffff14;pointer-events:none}.sk-profile:before{width:180px;height:180px;inset-inline-end:-60px;top:-60px}.sk-profile:after{width:120px;height:120px;inset-inline-start:-40px;bottom:30px}
+.sk-profile-top{display:flex;gap:14px;align-items:center;position:relative}
+.sk-avatar{display:grid;place-items:center;flex:none;width:72px;height:72px;border-radius:50%;background:#fff;color:#2347C5;font:800 30px 'Cairo',sans-serif;border:4px solid #ffffff55}
+.sk-profile h2{margin:0;color:#fff;font-size:22px}.sk-profile p{margin:2px 0 8px;color:#E4EBFC;font-size:13px}
+.sk-chips{display:flex;gap:8px;flex-wrap:wrap}.sk-chips span{display:inline-flex;gap:6px;align-items:center;background:#ffffff24;border:1px solid #ffffff2e;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700}
+.sk-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;position:relative}
+.sk-tiles div{background:#ffffff1f;border:1px solid #ffffff2c;border-radius:18px;padding:12px 6px;display:grid;justify-items:center;gap:2px;text-align:center;backdrop-filter:blur(3px)}
+.sk-tiles b{font-size:18px;font-family:'Cairo',sans-serif}.sk-tiles small{font-size:11px;color:#E4EBFC}
+.sk-menu-title{font-size:20px;margin:6px 4px 10px}
+.sk-menu{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:26px;box-shadow:var(--sk-shadow);padding:6px 8px}
+.sk-row{display:flex;align-items:center;gap:14px;width:100%;background:transparent;border:0;border-bottom:1px solid var(--border-color);padding:14px 8px;color:var(--text-primary);text-align:start;min-height:68px}
+.sk-row:last-child{border-bottom:0}
+.sk-row-ic{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:15px;background:var(--brand-soft);color:var(--brand-primary)}
+.sk-row-tx{flex:1;display:grid;gap:1px}.sk-row-tx b{font-size:16px;font-weight:700}.sk-row-tx small{color:var(--text-muted);font-size:12px}
+.sk-row .sk-chev{color:var(--text-muted)}
+.sk-row.danger{color:var(--danger-text)}.sk-row.danger .sk-row-ic{background:var(--danger-bg);color:var(--danger-text)}
+.sk-row:hover{background:var(--bg-elevated);border-radius:16px}
+/* ترويسة الصفحة */
+.mead-heading h1{font-size:28px;font-weight:800;margin:0}.mead-eyebrow{color:var(--brand-primary)!important;font-weight:700}
+/* شريط التنقل السفلي: ثابت، أيقونة+اسم، والنشط في كبسولة */
+@media(max-width:767px){
+.mead-mobile-app .mead-bottom-nav,.mead-bottom-nav{background:var(--bg-surface)!important;border-top:1px solid var(--border-color)!important;box-shadow:0 -8px 24px rgba(14,27,84,.08)!important;padding:8px 8px calc(8px + env(safe-area-inset-bottom))!important;border-radius:26px 26px 0 0!important}
+.mead-bottom-nav button{border-radius:18px!important;color:var(--text-muted)!important;background:transparent!important;font-weight:700}
+.mead-bottom-nav button.active{background:var(--brand-soft)!important;color:var(--brand-primary)!important}
+.mead-bottom-nav button.active:before{display:none!important}
+.mead-app[data-theme=dark] .mead-bottom-nav{background:var(--bg-surface)!important}.mead-app[data-theme=dark] .mead-bottom-nav button{color:var(--text-muted)!important}.mead-app[data-theme=dark] .mead-bottom-nav button.active{color:var(--brand-primary)!important;background:var(--brand-soft)!important}
+.mead-mobile-app .mead-rolebar{min-height:0;padding:22px 14px 8px}
+.mead-v2 .mead-rolebar>div:first-child{display:none}
+.mead-v2 .mead-rolebar{justify-content:flex-end}
+.mead-v2 .mead-role-buttons{width:auto}
+.mead-booking-intro{padding:22px 18px}
+}
+.mead-footer{color:var(--text-muted)}
+.mead-toast{border-radius:16px}
+.mead-v2 .mead-booking-intro{padding:24px 20px!important;min-height:0!important}
+.mead-v2 .mead-booking-intro h1{color:#fff!important;letter-spacing:-.5px!important}
+.mead-v2 .mead-booking-intro em{color:#FFC2D4!important}.mead-v2 .mead-booking-intro em:after{background:#FFC2D4!important;opacity:.35!important}
+.mead-v2 .mead-booking-intro>p{color:#E4EBFC!important;max-width:none!important}
+.mead-v2 .mead-booking-intro .mead-service-facts{display:flex;flex-wrap:wrap;gap:8px}
+.mead-v2 .mead-booking-intro .mead-route-sketch{margin-top:14px}
+.mead-mobile-brand .sk-mark,.mead-mobile-brand svg{opacity:1!important;width:30px!important;height:30px!important;color:inherit}
+.mead-mobile-brand{color:var(--brand-deep)!important}.mead-app[data-theme=dark] .mead-mobile-brand{color:#EEF1FA!important}
+.mead-sidebar-note>svg{color:var(--brand-accent)}
+@media(max-width:767px){.mead-app .mead-bottom-nav.mead-admin-nav,.mead-mobile-app .mead-bottom-nav.mead-admin-nav{grid-auto-columns:86px!important;overflow-x:auto;scrollbar-width:none;justify-content:start}.mead-bottom-nav.mead-admin-nav button{min-width:0;font-size:11px!important;line-height:1.3;white-space:nowrap;word-spacing:0!important}.mead-bottom-nav.mead-admin-nav::-webkit-scrollbar{display:none}}
+main:has(.sk-back) .mead-crumbs{display:none}
+.mead-app .mead-btn.mead-secondary,.mead-app button.mead-btn.mead-secondary{background:var(--bg-surface);color:var(--brand-primary);border:1.5px solid var(--border-color);box-shadow:none}
+.mead-app[data-theme=dark] .mead-btn.mead-secondary{color:var(--brand-primary)}
+.mead-app .mead-btn.mead-danger,.mead-app button.mead-btn.mead-danger{background:var(--danger-bg);color:var(--danger-text);border:1.5px solid var(--danger-text);box-shadow:none}
+.mead-app .mead-btn.mead-whatsapp,.mead-app[data-theme=dark] .mead-btn.mead-whatsapp{background:#15803D!important;color:#fff!important}
+.mead-app[data-theme=dark].mead-app .mead-v2 .mead-tabs button.active,.mead-app[data-theme=dark] .mead-tabs button.active{background:var(--brand-primary);color:#0B1022;font-weight:700}
+
+.mead-app[data-theme=dark] .mead-btn:not(.mead-secondary):not(.mead-danger):not(.secondary),.mead-app[data-theme=dark] button.mead-btn:not(.mead-secondary):not(.mead-danger):not(.secondary){color:#fff;background:linear-gradient(135deg,#3F6BF0,#2347C5 55%,#1A339A)}
+.mead-app[data-theme=dark] .mead-tabs button.active,.mead-app[data-theme=dark] .mead-v2 .mead-tabs button.active{background:#2347C5;color:#fff}
+
+.mead-app .mead-btn:not(.mead-secondary):not(.mead-danger):not(.secondary) svg,.mead-app .mead-btn:not(.mead-secondary):not(.mead-danger):not(.secondary) *{color:inherit}
+.mead-app[data-theme=dark] .mead-btn:not(.mead-secondary):not(.mead-danger):not(.secondary){color:#fff!important}
+
+/* burgundy: second brand color, deliberate placement */
+.mead-app{--burg:#8C1D3F;--burg-deep:#5E1230;--burg-soft:#F8E5EB;--burg-text:#8C1D3F}
+.mead-app[data-theme=dark]{--burg:#B02A55;--burg-deep:#6B1A35;--burg-soft:#3A1727;--burg-text:#FF9DB8}
+.sk-profile{background:linear-gradient(150deg,#A3244B,#7A1F3D 50%,#4E1228)!important;box-shadow:0 18px 40px rgba(94,18,48,.32)!important}
+.mead-app .mead-bottom-nav button.active,.mead-app[data-theme=dark] .mead-bottom-nav button.active{background:var(--burg)!important;color:#fff!important}
+.mead-app .mead-price,.mead-app .mead-price small{color:var(--burg-text)}
+.mead-app .sk-row-ic{background:var(--burg-soft)!important;color:var(--burg-text)!important}
+.mead-app .sk-row.danger .sk-row-ic{background:var(--danger-bg)!important;color:var(--danger-text)!important}
+.mead-v2 .mead-rolebar{background:linear-gradient(90deg,#0E1B54 0%,#1A2F86 52%,#7A1F3D 100%)!important}
+.mead-v2 .mead-search:before{height:5px!important;background:var(--burg)!important}
+.mead-app .mead-quick-routes button.active{background:var(--burg)!important;color:#fff!important;border-color:transparent!important}
+.mead-app .mead-kicker,.mead-app .mead-eyebrow{color:var(--burg-text)}
+.mead-booking-intro .mead-kicker,.mead-booking-intro .mead-eyebrow{color:#FFC2D4}
+.mead-app .mead-stat strong,.mead-app .mead-stat b{color:var(--burg-text)}
+@media(max-width:767px){.mead-app .mead-bottom-nav.mead-admin-nav,.mead-mobile-app .mead-bottom-nav.mead-admin-nav{grid-auto-columns:minmax(0,1fr)!important;overflow-x:hidden;justify-content:stretch}.mead-bottom-nav.mead-admin-nav button:nth-child(n+6){display:none}}
+@media(max-width:767px){.mead-dt-search{flex:1 1 100%!important;width:100%;max-width:100%;min-width:0;box-sizing:border-box}}
+
+/* تجربة الراكب المبسّطة: بحث مضغوط، خطوات واضحة، أقرب المواعيد */
+.mead-search-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-bottom:10px}.mead-search-steps span{display:inline-flex;align-items:center;gap:5px;font-weight:700}.mead-search-steps span.on{color:var(--brand-primary)}.mead-search-steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--border-color);color:var(--text-primary);font-size:11px}.mead-search-steps span.on b{background:var(--burg,#8B1E3F);color:#fff}.mead-search-steps i{font-style:normal;opacity:.5}
+.mead-search-compact{padding:14px!important}.mead-search-compact .mead-filter-grid{display:grid;grid-template-columns:1fr 1fr!important;gap:8px!important}.mead-search-compact .mead-filter-grid .mead-field:last-child{grid-column:auto!important}.mead-search-compact .mead-field>span{font-size:12px}.mead-search-compact select,.mead-search-compact input{min-height:42px;padding-block:6px}
+.mead-search-compact .mead-search-foot{display:flex;align-items:center;gap:10px;margin-top:10px}.mead-search-compact .mead-search-foot>button:first-child{flex:1}.mead-search-compact .mead-search-foot>button:not(:first-child){background:none;border:0;color:var(--brand-primary);text-decoration:underline;font-weight:700;white-space:nowrap}
+.mead-search-compact .mead-extra-filters{margin-top:6px}
+.mead-near-note{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--brand-soft,#E8EEFF);color:var(--text-primary);border-radius:14px;padding:10px 14px;margin:6px 0 12px;font-weight:700;font-size:13px}.mead-near-note button{background:none;border:0;color:var(--brand-primary);text-decoration:underline;font-weight:700;white-space:nowrap}
+.mead-near-trip{position:relative;border-radius:22px;outline:2px solid var(--burg,#8B1E3F);outline-offset:2px}.mead-near-tag{position:absolute;top:-10px;inset-inline-start:14px;z-index:2;background:var(--burg,#8B1E3F);color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800}
+.mead-empty-guide{text-align:center;padding:28px 16px;display:grid;gap:10px;justify-items:center}
+@media(max-width:767px){.mead-v2 .mead-booking-intro.mead-hide-mobile{display:none!important}.mead-booking-hero{gap:0!important;margin-top:0}.mead-v2 .mead-quick-routes>span{display:none}}
+.mead-search-compact .mead-search-foot>button:first-child{text-decoration:none!important;color:#fff}
+@media(max-width:767px){main>.mead-appdl{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:10px}main>.mead-appdl .mead-appdl-text span,main>.mead-appdl .mead-appdl-ios{display:none}main>.mead-appdl .mead-appdl-text b{font-size:13px}main>.mead-appdl .mead-appdl-btn{min-height:38px;padding:0 14px;font-size:13px;flex:none}}
+.mead-earlier-trip{position:relative;padding-top:12px}.mead-earlier-tag{display:inline-block;margin:0 14px -8px;position:relative;z-index:2;background:var(--bg-elevated,#EEE);color:var(--text-secondary);border:1px solid var(--border-color);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800}
+.mead-near-note{flex-wrap:wrap}

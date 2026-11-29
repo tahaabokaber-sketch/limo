@@ -1,0 +1,36 @@
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
+import { DRV } from '../test-docs.mjs';
+const DB='/tmp/bu2.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const PORT=8885;
+const srv=spawn('node',['../app/server.mjs'],{env:{...process.env,PORT:String(PORT),MEAD_DB:DB,MEAD_DEMO:'1',MEAD_STATIC:process.cwd()+'/dist',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const base='http://localhost:'+PORT; let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const api=async(m,path,{token,body}={})=>{const r=await fetch(base+'/api'+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return{status:r.status,json:await r.json().catch(()=>({}))}};
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).json.token;
+const a=await api('POST','/auth/driver/apply',{body:{...DRV,name:'أحمد محمود علي',phone:'01033333333',password:'driver1x-longpass-2026'}});
+await api('POST',`/admin/drivers/${a.json.user.id}/status`,{token:adm,body:{status:'approved'}});
+await api('POST','/auth/register',{body:{role:'passenger',name:'سارة محمد أحمد',phone:'01077777777',password:'pass123x-longpass-2026',method:'فودافون كاش'}});
+await api('PUT','/settings',{token:adm,body:{values:{insta:'taha@instapay',cash:'01000000000'}}});
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+async function login(ph,pw){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();await pg.setViewport({width:430,height:900});await pg.goto(base,{waitUntil:'networkidle0'});await pg.type('input[autocomplete="username"]',ph);await pg.type('input[type="password"]',pw);await pg.evaluate(()=>[...document.querySelectorAll('form button')].find(x=>/^دخول$/.test(x.textContent.trim())).click());await sleep(2200);return pg}
+const click=(pg,t)=>pg.evaluate(t=>{const e=[...document.querySelectorAll('button,a,[role=button]')].find(x=>x.textContent.trim().includes(t));if(e)e.click();return !!e},t);
+const reg=async(n,ph)=>(await api('POST','/auth/register',{body:{role:'passenger',name:n,phone:ph,password:'pass123x-longpass-2026',method:'فودافون كاش'}})).json.token;
+const others=[['علي حسن محمود','01011111111'],['منى سمير فؤاد','01022222222'],['كريم هاني سعيد','01033330000']];
+const dirsList=[{from:'جهينة',to:'الكوامل'},{from:'الكوامل',to:'جهينة'}];
+for(const [i,[n,ph]] of others.entries()){const t=await reg(n,ph);await api('POST','/bulletin',{token:t,body:dirsList[i===2?1:0]})}
+const pp=await login('01077777777','pass123x-longpass-2026');
+ok(await click(pp,'النشرة'),'passenger sees النشرة tab'); await sleep(900);
+const nums=async pg=>pg.evaluate(()=>[...document.querySelectorAll('.mead-bulletin-total')].map(e=>e.dataset.dir+'='+e.querySelector('strong').textContent).join(','));
+ok((await nums(pp))==='جهينة|الكوامل=2,الكوامل|جهينة=1'||(await nums(pp)).includes('=2')&&(await nums(pp)).includes('=1'),'two direction numbers 2 and 1: '+await nums(pp));
+await pp.screenshot({path:'/tmp/shot-bulletin-passenger-before.png'});
+ok(await click(pp,'جهينة ← الكوامل'),'tap direction'); await sleep(1200);
+ok(await pp.evaluate(()=>document.body.innerText.includes('إعلانك شغال')),'own post shown'); ok((await nums(pp)).includes('جهينة|الكوامل=3'),'direction total now 3: '+await nums(pp));
+await pp.screenshot({path:'/tmp/shot-bulletin-passenger.png'});
+const dp=await login('01033333333','driver1x-longpass-2026');
+ok(await click(dp,'النشرة'),'driver sees النشرة tab'); await sleep(1000);
+ok(await dp.evaluate(()=>document.querySelectorAll('.mead-bulletin-total').length===2&&!document.querySelector('.mead-bulletin-post')&&!/سارة|علي حسن|منى/.test(document.body.innerText)),'driver sees aggregate rows, no post form, no names');
+await dp.screenshot({path:'/tmp/shot-bulletin-driver.png'});
+console.log(`bulletin-ui: ${p} passed, ${f} failed`); await b.close(); srv.kill(); process.exit(f?1:0);

@@ -1,0 +1,46 @@
+// النشرة: أعداد مجمّعة للجميع بلا بيانات شخصية، منشور واحد لكل عميل، انتهاء، وحذف تلقائي عند الحجز
+import { spawn } from 'node:child_process'; import { rmSync } from 'node:fs';
+import { DRV } from './test-docs.mjs';
+const DB='/tmp/bl.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const srv=spawn('node',['app/server.mjs'],{env:{...process.env,PORT:'8895',MEAD_DB:DB,MEAD_DEMO:'1',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const base='http://localhost:8895/api'; let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const api=async(m,path,{token,body}={})=>{const r=await fetch(base+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return{status:r.status,json:await r.json().catch(()=>({}))}};
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).json.token;
+const a=await api('POST','/auth/driver/apply',{body:{...DRV,name:'أحمد محمود علي',phone:'01033333333',password:'driver1x-longpass-2026'}});
+await api('POST',`/admin/drivers/${a.json.user.id}/status`,{token:adm,body:{status:'approved'}});
+const dt=(await api('POST','/auth/login',{body:{identifier:'01033333333',password:'driver1x-longpass-2026'}})).json.token;
+const reg=async(n,ph)=>(await api('POST','/auth/register',{body:{role:'passenger',name:n,phone:ph,password:'pass123x-longpass-2026',method:'فودافون كاش'}})).json.token;
+const p1=await reg('سارة محمد أحمد','01077777777'),p2=await reg('يوسف علي حسن','01066666666'),p3=await reg('منى سمير فؤاد','01055555555');
+ok((await api('GET','/bulletin')).status===401,'login required');
+const g0=(await api('GET','/bulletin',{token:p1})).json;
+const dirs=g0.directions; const D1=dirs.find(x=>x.from==='جهينة'&&x.to==='الكوامل'), D2=dirs.find(x=>x.from==='الكوامل'&&x.to==='جهينة');
+ok(D1&&D2&&g0.total===0&&g0.mine===null,'both directions listed, empty: '+JSON.stringify(dirs));
+ok((await api('POST','/bulletin',{token:dt,body:D1})).status===403,'driver cannot post');
+ok((await api('POST','/bulletin',{token:p1,body:{from:'جهينة',to:'مكان'}})).status===400,'unknown direction rejected');
+ok((await api('POST','/bulletin',{token:p1,body:{from:D1.from,to:D1.to}})).status===200,'post direction 1');
+await api('POST','/bulletin',{token:p2,body:{from:D1.from,to:D1.to}}); await api('POST','/bulletin',{token:p3,body:{from:D2.from,to:D2.to}});
+await api('POST','/bulletin',{token:p1,body:{from:D1.from,to:D1.to}});
+const d=(await api('GET','/bulletin',{token:dt})).json; const cnt=(j,x)=>j.directions.find(y=>y.from===x.from&&y.to===x.to).count;
+ok(cnt(d,D1)===2&&cnt(d,D2)===1&&d.total===3,'driver sees a number per direction, repost not double counted: '+JSON.stringify(d.directions));
+ok(!/سارة|يوسف|منى|0107|0106|0105/.test(JSON.stringify(d)),'no names or phones exposed');
+ok((await api('GET','/bulletin',{token:adm})).json.total===3,'admin sees too');
+await api('POST','/bulletin',{token:p1,body:{from:D2.from,to:D2.to}});
+const d1=(await api('GET','/bulletin',{token:p1})).json;
+ok(cnt(d1,D1)===1&&cnt(d1,D2)===2&&d1.mine.from===D2.from,'switching direction moves the post');
+await api('POST','/bulletin',{token:p1,body:{from:D1.from,to:D1.to}});
+const tm=new Date(Date.now()+864e5).toISOString().slice(0,10);
+const t=(await api('POST','/trips',{token:dt,body:{from:D2.from,to:D2.to,date:tm,time:'08:00',end:'09:00'}})).json.trips[0];
+const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const book=(tok,ph,n)=>api('POST','/bookings',{token:tok,body:{trip_id:t.id,stop:t.stops[0].name,seats:1,name:n,phone:ph,sender:ph,receipt:PNG}});
+// p1 ينتظر الاتجاه 1، والرحلة في الاتجاه 2: حجزه لا يحذف منشوره
+ok((await book(p1,'01077777777','سارة محمد أحمد')).status<300,'p1 books opposite-direction trip');
+ok((await api('GET','/bulletin',{token:p1})).json.mine?.from===D1.from,'opposite-direction booking keeps his post');
+// p3 ينتظر الاتجاه 2: حجزه يحذف منشوره
+ok((await book(p3,'01055555555','منى سمير فؤاد')).status<300,'p3 books same-direction trip');
+const d3=(await api('GET','/bulletin',{token:dt})).json;
+ok(cnt(d3,D2)===0&&cnt(d3,D1)===2&&(await api('GET','/bulletin',{token:p3})).json.mine===null,'matching-direction booking removes only that post: '+JSON.stringify(d3.directions));
+await api('POST','/bookings',{token:p2,body:{trip_id:'nope',stop:'x',seats:1}});
+ok((await api('GET','/bulletin',{token:p2})).json.mine!==null,'failed booking keeps post');
+ok((await api('DELETE','/bulletin',{token:p2})).status===200&&cnt((await api('GET','/bulletin',{token:dt})).json,D1)===1,'withdraw own post');
+console.log(`bulletin: ${p} passed, ${f} failed`); srv.kill(); process.exit(f?1:0);

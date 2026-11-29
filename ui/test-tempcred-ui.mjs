@@ -1,0 +1,28 @@
+// مسار المستخدم لكلمة السر المؤقتة: دخول → شاشة تغيير إجباري → دخول التطبيق، وإعادة فتح الصفحة تبقى مسجلاً (بيانات اصطناعية محلية)
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+const PORT=8797, DB='/tmp/mead-tc.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const server=spawn('node',['../app/server.mjs'],{env:{...process.env,PORT:String(PORT),MEAD_DB:DB,MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123',MEAD_STATIC:process.cwd()+'/../app/public'},stdio:'ignore'});
+process.on('exit',()=>server.kill()); await new Promise(r=>setTimeout(r,1200));
+const base=`http://localhost:${PORT}`; let pass=0,fail=0; const ok=(c,n)=>{c?pass++:(fail++,console.log('FAIL: '+n))};
+const api=(m,p,{token,body}={})=>fetch(base+'/api'+p,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}).then(async r=>({s:r.status,j:await r.json().catch(()=>({}))}));
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).j.token;
+const u=(await api('POST','/auth/register',{body:{role:'passenger',name:'راكب مؤقت',phone:'01066660001',password:'oldpass1-longpass-2026'}})).j.user;
+const temp=(await api('POST',`/admin/users/${u.id}/reset-password`,{token:adm,body:{reason:'تحقق بمكالمة على الرقم المسجل'}})).j.password;
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await (await b.createBrowserContext()).newPage(); await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await p.goto(base,{waitUntil:'networkidle0'}); await p.type('input[autocomplete="username"]','01066660001'); await p.type('input[type="password"]',temp);
+await p.evaluate(()=>[...document.querySelectorAll('form button')].find(x=>/^دخول$/.test(x.textContent.trim())).click()); await new Promise(r=>setTimeout(r,1500));
+ok(/اختر كلمة سر جديدة/.test(await p.evaluate(()=>document.body.innerText)),'forced change screen shown');
+ok(!(await p.evaluate(()=>localStorage.length)),'no session stored before change');
+await p.screenshot({path:'/downloads/tempcred-forced-m.png'});
+await p.type('input[type=password]',temp); await p.evaluate(()=>[...document.querySelectorAll('button')].find(x=>/حفظ ودخول/.test(x.textContent)).click()); await new Promise(r=>setTimeout(r,1200));
+ok(/مختلفة|different|اختر كلمة سر مختلفة/.test(await p.evaluate(()=>document.body.innerText)),'same password refused with message');
+await p.evaluate(()=>{const i=document.querySelector('input[type=password]');i.focus();i.select();}); await p.keyboard.press('Backspace'); await p.type('input[type=password]','brandnew1-longpass-2026');
+await p.evaluate(()=>[...document.querySelectorAll('button')].find(x=>/حفظ ودخول/.test(x.textContent)).click()); await new Promise(r=>setTimeout(r,2500));
+const txt=await p.evaluate(()=>document.body.innerText); ok(!/اختر كلمة سر جديدة/.test(txt)&&/رحل|حجز|مِيعَاد/.test(txt),'app opens after change');
+await p.reload({waitUntil:'networkidle0'}); await new Promise(r=>setTimeout(r,800));
+ok(!/اختر كلمة سر جديدة/.test(await p.evaluate(()=>document.body.innerText)) && !(await p.$('input[autocomplete="username"]')),'stays signed in after reload');
+await p.screenshot({path:'/downloads/tempcred-after-m.png'});
+console.log('PASS',pass,'FAIL',fail); await b.close(); process.exit(fail?1:0);

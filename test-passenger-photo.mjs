@@ -1,0 +1,22 @@
+import { spawn } from 'node:child_process'; import { rmSync } from 'node:fs';
+const DB='/tmp/pph.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const srv=spawn('node',['app/server.mjs'],{env:{...process.env,PORT:'8897',MEAD_DB:DB,MEAD_DEMO:'1',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const raw=async(m,path,{token,body}={})=>fetch('http://localhost:8897/api'+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
+const reg=async(n,ph)=>(await (await raw('POST','/auth/register',{body:{role:'passenger',name:n,phone:ph,password:'pass123x-longpass-2026',method:'فودافون كاش'}})).json()).token;
+const a=await reg('سارة محمد أحمد','01077777777'), b=await reg('يوسف علي حسن','01066666666');
+const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+ok((await raw('GET','/me/photo',{token:a})).status===404,'no photo by default (optional)');
+ok((await raw('PATCH','/me',{token:a,body:{photo:PNG}})).status===200,'passenger can save photo');
+const g=await raw('GET','/me/photo',{token:a}); ok(g.status===200&&g.headers.get('content-type')==='image/png'&&/no-store/.test(g.headers.get('cache-control')),'own photo readable, private no-store');
+ok((await raw('GET','/me/photo',{token:b})).status===404,'other customer does not get it');
+ok((await raw('GET','/me/photo')).status===401,'login required');
+ok((await raw('PATCH','/me',{token:a,body:{photo:'data:text/html;base64,PGI+'}})).status===400,'non-image rejected');
+ok((await raw('PATCH','/me',{token:a,body:{photo:null}})).status===200&&(await raw('GET','/me/photo',{token:a})).status===404,'photo can be removed');
+await raw('PATCH','/me',{token:a,body:{photo:PNG}});
+{ const {DatabaseSync}=await import('node:sqlite'); const d=new DatabaseSync(DB); const uid=d.prepare("SELECT id FROM users WHERE phone='01077777777'").get().id;
+  ok(d.prepare('SELECT COUNT(*) n FROM user_photos WHERE user_id=?').get(uid).n===1,'photo stored before delete');
+  ok((await raw('DELETE','/me',{token:a})).status===200,'account deleted');
+  ok(d.prepare('SELECT COUNT(*) n FROM user_photos WHERE user_id=?').get(uid).n===0,'photo removed with the deleted account'); d.close(); }
+console.log(`passenger-photo: ${p} passed, ${f} failed`); srv.kill(); process.exit(f?1:0);

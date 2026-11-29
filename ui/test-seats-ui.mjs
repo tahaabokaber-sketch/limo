@@ -1,0 +1,32 @@
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
+import { DRV } from '../test-docs.mjs';
+const DB='/tmp/su2.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const PORT=8892;
+const srv=spawn('node',['../app/server.mjs'],{env:{...process.env,PORT:String(PORT),MEAD_DB:DB,MEAD_DEMO:'1',MEAD_STATIC:process.cwd()+'/dist',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const base='http://localhost:'+PORT; let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const api=async(m,path,{token,body}={})=>{const r=await fetch(base+'/api'+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return{status:r.status,json:await r.json().catch(()=>({}))}};
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).json.token;
+const a=await api('POST','/auth/driver/apply',{body:{...DRV,name:'أحمد محمود علي',phone:'01033333333',password:'driver1x-longpass-2026'}});
+await api('POST',`/admin/drivers/${a.json.user.id}/status`,{token:adm,body:{status:'approved'}});
+await api('POST','/auth/register',{body:{role:'passenger',name:'سارة محمد أحمد',phone:'01077777777',password:'pass123x-longpass-2026',method:'فودافون كاش'}});
+await api('PUT','/settings',{token:adm,body:{values:{insta:'taha@instapay',cash:'01000000000'}}});
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+async function login(ph,pw){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();await pg.setViewport({width:430,height:900});await pg.goto(base,{waitUntil:'networkidle0'});await pg.type('input[autocomplete="username"]',ph);await pg.type('input[type="password"]',pw);await pg.evaluate(()=>[...document.querySelectorAll('form button')].find(x=>/^دخول$/.test(x.textContent.trim())).click());await sleep(2200);return pg}
+const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const dt=(await api('POST','/auth/login',{body:{identifier:'01033333333',password:'driver1x-longpass-2026'}})).json.token;
+const p1=(await api('POST','/auth/login',{body:{identifier:'01077777777',password:'pass123x-longpass-2026'}})).json.token;
+const p2=(await api('POST','/auth/register',{body:{role:'passenger',name:'علي حسن محمود',phone:'01011111111',password:'pass123x-longpass-2026',method:'فودافون كاش'}})).json.token;
+await api('POST','/trips',{token:dt,body:{from:'جهينة',to:'الكوامل',date:new Date(Date.now()+864e5).toISOString().slice(0,10),time:'15:00',end:'16:00'}});
+const T=((await api('GET','/trips',{token:dt})).json.trips).slice(-1)[0];
+const pg=await login('01011111111','pass123x-longpass-2026'); await sleep(1200);
+const left=()=>pg.evaluate(()=>[...document.querySelectorAll('.mead-trip span')].map(x=>x.innerText).find(x=>/مقعد متبقي/.test(x)));
+ok((await left())?.includes('14'),'before: 14 left: '+await left());
+await api('POST','/bookings',{token:p1,body:{trip_id:T.id,stop:T.stops[0].name,seats:4,name:'سارة محمد',phone:'01077777777',sender:'01077777777',receipt:PNG}});
+let l; for(let i=0;i<8;i++){await pg.reload({waitUntil:'networkidle0'}).catch(()=>{});await sleep(1000);l=await left();if(l&&l.includes('10'))break}
+ok(l&&l.includes('10'),'other rider sees 10 left after a 4-seat booking: '+l);
+await (await pg.$('.mead-trip')).screenshot({path:'/tmp/shot-seats.png'});
+console.log('seats-ui',p,'fail',f); await b.close(); process.exit(f?1:0);

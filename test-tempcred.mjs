@@ -1,0 +1,58 @@
+// كلمة السر المؤقتة من الإدارة: السبب إجباري، تنتهي، تغيير إجباري، لا تسجيل لأسرار، حماية الأدمن (بيانات اصطناعية محلية)
+import { createServer, seedAdmin } from './app/server.mjs';
+let passed = 0, failed = 0; const ok = (c, n) => { c ? passed++ : (failed++, console.log('FAIL: ' + n)); };
+const logs = []; const oe = console.error, ol = console.log; console.error = (...a) => logs.push(a.join(' '));
+process.env.MEAD_TRUST_PROXY = '1';
+const { server, db } = createServer(':memory:');
+seedAdmin(db, '01000000000', 'admin-demo-123');
+await new Promise(r => server.listen(0, r));
+const base = 'http://127.0.0.1:' + server.address().port + '/api'; let ip = 10;
+const call = async (m, p, body, tok) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.0.' + (ip++ % 200), ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+const reg2 = async () => { const x = await call('POST', '/auth/register', { role: 'passenger', name: 'راكب جوجل', phone: '01055550002', password: 'googleuserpassword-1' }); return { uid: x.j.user.id }; };
+const adm = (await call('POST', '/auth/login', { identifier: '01000000000', password: 'admin-demo-123' })).j.token;
+const reg = await call('POST', '/auth/register', { role: 'passenger', name: 'راكب مؤقت', phone: '01055550001', password: 'oldpass1-longpass-2026' });
+const uid = reg.j.user.id, oldTok = reg.j.token;
+await call('POST', '/push/subscribe', { endpoint: 'https://x.invalid/1', keys: { p256dh: 'a', auth: 'b' } }, oldTok);
+db.prepare("INSERT INTO push_subs(endpoint,user_id,p256dh,auth) VALUES('https://x.invalid/2',?,'a','b') ON CONFLICT DO NOTHING").run(uid);
+db.prepare("INSERT INTO recovery_codes(user_id,code,code_hash,salt) VALUES(?,'', 'h','s')").run(uid);
+let r = await call('POST', `/admin/users/${uid}/reset-password`, {}, adm); ok(r.s === 400, 'reason required (' + r.s + ')');
+r = await call('POST', `/admin/users/${uid}/reset-password`, { reason: 'ab' }, adm); ok(r.s === 400, 'short reason refused');
+const adminId = db.prepare("SELECT id FROM users WHERE role='admin'").get().id;
+r = await call('POST', `/admin/users/${adminId}/reset-password`, { reason: 'محاولة على أدمن' }, adm); ok(r.s === 404, 'admin target refused');
+r = await call('POST', `/admin/users/${uid}/reset-password`, { reason: 'تحقق شخصي بمكالمة على الرقم المسجل' }, oldTok); ok(r.s === 403, 'non-admin refused');
+r = await call('POST', `/admin/users/${uid}/reset-password`, { reason: 'تحقق شخصي بمكالمة على الرقم المسجل' }, adm);
+const temp = r.j.password; ok(r.s === 200 && /^[0-9a-f]{12}$/.test(temp) && r.j.expires_at, 'temp issued with expiry');
+ok(db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=?').get(uid).n === 0, 'sessions revoked');
+ok(db.prepare('SELECT COUNT(*) n FROM push_subs WHERE user_id=?').get(uid).n === 0, 'push subs revoked');
+ok(db.prepare('SELECT COUNT(*) n FROM recovery_codes WHERE user_id=?').get(uid).n === 0, 'pending codes cleared');
+const au = JSON.stringify(db.prepare("SELECT * FROM audit_log ORDER BY rowid DESC LIMIT 1").get() || {});
+ok(au.includes('resetPassword') && au.includes('تحقق شخصي') && !au.includes(temp), 'audit has reason, not the password');
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: 'oldpass1-longpass-2026' }); ok(r.s === 401, 'old password dead');
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: temp }); ok(r.s === 200 && r.j.mustChange === true, 'temp login flags mustChange');
+const tk = r.j.token;
+r = await call('GET', '/settings', null, tk); ok(r.s === 403 && r.j.mustChange === true, 'other endpoints blocked until change (' + r.s + ')');
+r = await call('POST', '/me/password', { current: temp, next: temp }, tk); ok(r.s === 400, 'same password refused');
+r = await call('POST', '/me/password', { current: 'wrong', next: 'brandnew1-longpass-2026' }, tk); ok(r.s === 400, 'wrong current refused');
+r = await call('POST', '/me/password', { current: temp, next: 'brandnew1-longpass-2026' }, tk); ok(r.s === 200, 'change ok');
+r = await call('GET', '/settings', null, tk); ok(r.s === 200, 'unblocked after change (' + r.s + ')');
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: 'brandnew1-longpass-2026' }); ok(r.s === 200 && !r.j.mustChange, 'normal login after change');
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: temp }); ok(r.s === 401, 'temp no longer works');
+// انتهاء الصلاحية
+r = await call('POST', `/admin/users/${uid}/reset-password`, { reason: 'إصدار ثانٍ لاختبار الانتهاء' }, adm); const t2 = r.j.password;
+db.prepare('UPDATE temp_cred SET expires_at=? WHERE user_id=?').run(new Date(Date.now() - 1000).toISOString(), uid);
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: t2 }); ok(r.s === 401 && /انتهت/.test(r.j.error), 'expired temp refused');
+r = await call('POST', '/auth/login', { identifier: '01055550001', password: 'garbage' }); ok(r.s === 401 && !/انتهت/.test(r.j.error), 'expiry not revealed without the right password');
+r = await call('POST', `/admin/users/${uid}/reset-password`, { reason: 'إصدار ثالث لاختبار الانتهاء أثناء الجلسة' }, adm);
+const t3 = (await call('POST', '/auth/login', { identifier: '01055550001', password: r.j.password })).j;
+db.prepare('UPDATE temp_cred SET expires_at=? WHERE user_id=?').run(new Date(Date.now() - 1000).toISOString(), uid);
+r = await call('POST', '/me/password', { current: 'x', next: 'whatever1' }, t3.token); ok(r.s === 401, 'forced session dies at expiry (' + r.s + ')');
+// حساب مربوط بـ Google: لا يُصدر له مؤقت ولا تُقطع جلساته
+const g = await reg2();
+db.prepare("INSERT INTO google_identities(sub,user_id,email) VALUES('gsub-1',?,'g@gmail.com')").run(g.uid);
+r = await call('POST', `/admin/users/${g.uid}/reset-password`, { reason: 'تحقق شخصي بمكالمة' }, adm); ok(r.s === 409 && /Google/.test(r.j.error), 'google-linked account: temp refused (' + r.s + ')');
+ok(db.prepare('SELECT COUNT(*) n FROM temp_cred WHERE user_id=?').get(g.uid).n === 0, 'no temp_cred created for google-linked');
+ok(db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=?').get(g.uid).n >= 1, 'google-linked sessions kept');
+r = await call('POST', '/auth/login', { identifier: '01055550002', password: 'googleuserpassword-1' }); ok(r.s === 200 && !r.j.mustChange, 'google-linked account login unaffected');
+// استرجاع بالكود يلغي المؤقت (لو مفعّل لاحقاً) — هنا نتحقق بالحذف المباشر عبر /auth/reset غير مفعّل: لا يغيّر شيئاً
+ok(!logs.join('\n').includes(temp) && !logs.join('\n').includes(t2), 'no secrets in logs');
+console.error = oe; ol(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

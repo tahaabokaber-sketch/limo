@@ -1,0 +1,30 @@
+import { DRV } from '../test-docs.mjs';
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const DB='/tmp/adl.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const srv=spawn('node',['../app/server.mjs'],{env:{...process.env,PORT:'8893',MEAD_DB:DB,MEAD_DEMO:'1',MEAD_STATIC:process.cwd()+'/dist',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const base='http://localhost:8893'; let P=0,F=0; const ok=(c,n)=>c?P++:(F++,console.log('FAIL '+n)); const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const api=async(m,path,{token,body}={})=>{const r=await fetch(base+'/api'+path,{method:m,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});return{status:r.status,json:await r.json().catch(()=>({}))}};
+const adm=(await api('POST','/auth/login',{body:{identifier:'01000000000',password:'admin-demo-123'}})).json.token;
+const d=(await api('POST','/auth/driver/apply',{body:{...DRV,name:'أحمد محمود علي',phone:'01033333333',password:'driver1x-longpass-2026'}})).json.user;
+await api('POST',`/admin/drivers/${d.id}/status`,{token:adm,body:{status:'approved'}});
+await api('POST','/auth/register',{body:{role:'passenger',name:'سارة محمد أحمد',phone:'01077777777',password:'pass123x-longpass-2026',method:'فودافون كاش'}});
+const r=await fetch(base+'/downloads/Limo-android.apk'); const buf=Buffer.from(await r.arrayBuffer());
+ok(r.status===200&&/android.package-archive/.test(r.headers.get('content-type'))&&/attachment/.test(r.headers.get('content-disposition')||''),'apk served with right type and attachment header');
+ok(createHash('sha256').update(buf).digest('hex')==='c89397ad1228013afe7acbc130043a8b14228525b0c9d358326f24021c14e98d','served apk hash equals signed v1.6');
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+async function view(name,vp,login,hash,shot){const pg=await (await b.createBrowserContext()).newPage();await pg.setViewport(vp);await pg.goto(base,{waitUntil:'networkidle0'});
+ if(login){await pg.type('input[autocomplete="username"]',login[0]);await pg.type('input[type="password"]',login[1]);await pg.evaluate(()=>[...document.querySelectorAll('form button')].find(x=>/^دخول$/.test(x.textContent.trim())).click());await sleep(2000);await pg.evaluate(h=>{location.hash=h},hash);await sleep(1200)}
+ const info=await pg.evaluate(()=>{const a=document.querySelector('.mead-appdl-btn');const ios=document.querySelector('.mead-appdl-ios');const r=a&&a.getBoundingClientRect();return{href:a&&a.getAttribute('href'),text:a&&a.textContent,ios:ios&&ios.textContent,w:r&&Math.round(r.width),h:r&&Math.round(r.height),ov:document.documentElement.scrollWidth-innerWidth}});
+ ok(info.href==='/downloads/Limo-android.apk'&&/أندرويد/.test(info.text||'')&&/آيفون غير متاح/.test(info.ios||''),name+': android button + iphone note present '+JSON.stringify(info));ok(info.ov<=0,name+': no overflow');
+ await pg.screenshot({path:shot});return pg}
+await view('login-m',{width:390,height:844,isMobile:true},null,null,'/downloads/dl-login-m.png');
+await view('login-d',{width:1280,height:860},null,null,'/downloads/dl-login-d.png');
+await view('customer-m',{width:390,height:844,isMobile:true},['01077777777','pass123x-longpass-2026'],'passenger/home','/downloads/dl-customer-m.png');
+await view('driver-m',{width:390,height:844,isMobile:true},['01033333333','driver1x-longpass-2026'],'driver/home','/downloads/dl-driver-m.png');
+const ap=await (await b.createBrowserContext()).newPage();await ap.setViewport({width:1280,height:860});await ap.goto(base,{waitUntil:'networkidle0'});await ap.type('input[autocomplete="username"]','01000000000');await ap.type('input[type="password"]','admin-demo-123');await ap.evaluate(()=>[...document.querySelectorAll('form button')].find(x=>/^دخول$/.test(x.textContent.trim())).click());await sleep(2000);
+ok(!(await ap.$('.mead-appdl')),'admin does not see the download card');
+console.log(`appdl: ${P} passed, ${F} failed`);await b.close();srv.kill();process.exit(F?1:0);

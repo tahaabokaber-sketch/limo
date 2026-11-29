@@ -1,0 +1,51 @@
+// واجهة مراجعة الإيصال والمستندات: خادم محلي وبيانات تركيبية فقط، الأدمن يكتب القراءة بيده
+import { DRV } from '../test-docs.mjs';
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+const PORT = 8799; for (const s of ['', '-wal', '-shm']) rmSync('/tmp/mead-rev2.db' + s, { force: true });
+const srv = spawn('node', ['../app/server.mjs'], { env: { ...process.env, PORT: String(PORT), MEAD_DB: '/tmp/mead-rev2.db', MEAD_DEMO: '1', MEAD_ADMIN_PHONE: '01000000000', MEAD_ADMIN_PASSWORD: 'admin-demo-123', MEAD_STATIC: process.cwd() + '/dist' }, stdio: 'ignore' });
+process.on('exit', () => srv.kill());
+await new Promise(r => setTimeout(r, 900));
+const base = `http://localhost:${PORT}`;
+const api = (m, p, { token, body } = {}) => fetch(base + '/api' + p, { method: m, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }));
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : (fail++, console.log('FAIL: ' + n)); };
+const adm = (await api('POST', '/auth/login', { body: { identifier: '01000000000', password: 'admin-demo-123' } })).json.token;
+const d = (await api('POST', '/auth/driver/apply', { body: { ...DRV, name: 'سائق تركيبي', phone: '01033333397', password: 'driver1x-longpass-2026' } })).json.user;
+await api('POST', `/admin/drivers/${d.id}/status`, { token: adm, body: { status: 'approved' } });
+const dl = (await api('POST', '/auth/login', { body: { identifier: '01033333397', password: 'driver1x-longpass-2026' } })).json;
+const tm = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const trip = (await api('POST', '/trips', { token: dl.token, body: { from: 'جهينة', to: 'الكوامل', date: tm, time: '08:00', end: '09:00' } })).json.trips[0];
+for (const [n, ph, snd] of [['راكب تركيبي ١', '01077777771', '01077777771'], ['راكب تركيبي ٢', '01077777772', '']]) {
+  const pl = (await api('POST', '/auth/register', { body: { role: 'passenger', name: n, phone: ph, password: 'pass123x-longpass-2026', method: 'فودافون كاش' } })).json;
+  await api('POST', '/bookings', { token: pl.token, body: { trip_id: trip.id, stop: trip.stops[0].name, seats: 1, name: n, phone: ph, sender: snd, receipt: PNG } });
+}
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const click = (re, scope = 'button') => p.evaluate((src, scope) => { const x = [...document.querySelectorAll(scope)].find(x => new RegExp(src).test(x.textContent.trim())); if (x) { x.click(); return true; } return false; }, re.source, scope);
+const txt = () => p.evaluate(() => document.body.innerText);
+await p.setViewport({ width: 390, height: 844 });
+await p.goto(base, { waitUntil: 'networkidle0' });
+await p.type('input[autocomplete="username"]', '01000000000'); await p.type('input[type="password"]', 'admin-demo-123');
+await click(/^دخول$/, 'form button'); await sleep(1800);
+const nav = async re => { await p.evaluate(src => [...document.querySelectorAll('.mead-sidebar button, .mead-sidebar a, nav button, nav a')].find(x => new RegExp(src).test(x.textContent))?.click(), re.source); await sleep(1300); };
+await nav(/مدفوعات/);
+ok(await click(/^مراجعة وتنبيهات/), 'open receipt panel on mobile'); await sleep(900);
+await p.evaluate(() => document.querySelector('.mead-modal, dialog')?.scrollTo?.(0, 0));
+await p.screenshot({ path: '/downloads/review-receipt-panel-390-top.png' });
+await p.evaluate(() => { const m = document.querySelector('.mead-review'); m?.scrollIntoView(); const a = document.querySelector('.mead-review-add'); a?.scrollIntoView({ block: 'end' }); }); await sleep(300);
+await p.screenshot({ path: '/downloads/review-receipt-panel-390-form.png' });
+ok(await p.evaluate(() => document.documentElement.scrollWidth <= 392), 'no overflow with panel');
+await p.keyboard.press('Escape'); await sleep(400);
+await p.setViewport({ width: 1280, height: 900 }); await sleep(600); await nav(/السائقون/);
+await p.screenshot({ path: '/downloads/review-drivers-page-1280.png' });
+await sleep(500);
+const dd = await click(/^مراجعة وتنبيهات المستندات/);
+if (!dd) { const names = await p.evaluate(() => [...document.querySelectorAll('button')].map(x => x.textContent.trim()).filter(Boolean).slice(0, 40)); console.log(names.join('|')); }
+ok(dd, 'driver review button'); await sleep(900);
+const t = await txt(); ok(/مستندات ناقصة|رخصة|رقم البطاقة/.test(t), 'driver panel content');
+await p.screenshot({ path: '/downloads/review-driver-panel-1280.png' });
+ok(errs.length === 0, 'no page errors ' + errs.join(';'));
+console.log(`review-ui-mobile: ${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);

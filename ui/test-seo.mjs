@@ -1,0 +1,35 @@
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+const DB='/tmp/seot.db'; for (const s of ['','-wal','-shm']) rmSync(DB+s,{force:true});
+const srv=spawn('node',['../app/server.mjs'],{env:{...process.env,PORT:'8891',MEAD_DB:DB,MEAD_DEMO:'1',MEAD_STATIC:process.cwd()+'/dist',MEAD_ADMIN_PHONE:'01000000000',MEAD_ADMIN_PASSWORD:'admin-demo-123'},stdio:'ignore'});
+process.on('exit',()=>srv.kill()); await new Promise(r=>setTimeout(r,1500));
+const base='http://localhost:8891'; let p=0,f=0; const ok=(c,n)=>c?p++:(f++,console.log('FAIL '+n));
+const home=await fetch(base+'/'); const html=await home.text();
+ok(home.status===200&&!/noindex/i.test(html)&&!home.headers.get('x-robots-tag'),'landing page is indexable (no noindex meta or header)');
+ok(/<title>[^<]*Limo/.test(html),'title');
+ok(/<meta name="description" content="[^"]{40,}/.test(html),'meta description');
+ok(/<link rel="canonical" href="https:\/\/[^"]+\/">/.test(html),'canonical');
+ok(/og:title/.test(html)&&/og:description/.test(html)&&/og:image/.test(html),'open graph tags');
+ok(/<h1>Limo<\/h1>/.test(html)&&html.includes('جهينة ← الكوامل')&&html.includes('كيف يعمل'),'initial HTML has real text content');
+const rb=await fetch(base+'/robots.txt'); const rt=await rb.text();
+ok(rb.status===200&&/text\/plain/.test(rb.headers.get('content-type'))&&/Disallow: \/api\//.test(rt)&&/Sitemap: https:\/\/[^\s]+\/sitemap\.xml/.test(rt)&&!/Disallow: \/\s*$/m.test(rt),'robots.txt served as text, blocks only /api/, lists sitemap, does not block the landing page');
+const sm=await fetch(base+'/sitemap.xml'); const st=await sm.text();
+ok(sm.status===200&&/xml/.test(sm.headers.get('content-type'))&&(st.match(/<loc>/g)||[]).length===1&&!/admin|driver|api/.test(st),'sitemap lists only the public landing URL');
+const api=await fetch(base+'/api/trips'); ok(/noindex/.test(api.headers.get('x-robots-tag')||''),'API responses carry noindex');
+ok(!/x-robots-tag/i.test([...home.headers.keys()].join(',')),'landing HTML has no robots header');
+// private data: nothing user-specific in initial HTML or sitemap
+ok(!/01000000000|admin-demo|token|@/.test(html+rt+st),'no phone, password, token or email in public files');
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+for(const [n,vp] of [['m',{width:390,height:844,isMobile:true}],['d',{width:1280,height:860}]]){const pg=await b.newPage();await pg.setViewport(vp);await pg.goto(base,{waitUntil:'networkidle0'});await new Promise(r=>setTimeout(r,600));
+ const rendered=await pg.evaluate(()=>document.querySelector('.mead-login-about')?.innerText||'');
+ const staticTxt=(await (await fetch(base+'/')).text()).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+ const norm=t=>t.replace(/[0-9١-٩]+\./g,'').replace(/\s+/g,' ').replace(/Limo\s*جهينة[^.]*·[^ ]* [^ ]* [^ ]* /,'').trim();
+ const words=t=>t.replace(/[^\u0600-\u06FFA-Za-z ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+ const rw=new Set(words(rendered)); const miss=words(staticTxt).filter(w=>!rw.has(w)&&!['جهينة','الكوامل'].includes(w));
+ ok(rendered.includes('عن Limo')&&rendered.includes('كيف يعمل'),`${n}: visible about section rendered`);
+ ok(miss.length<=4,`${n}: crawler-visible text matches the visible text (missing words: ${miss.join(',')})`);
+ await pg.evaluate(()=>{const l=document.querySelector('.mead-login');l.scrollTop=l.scrollHeight});await new Promise(r=>setTimeout(r,300));await pg.screenshot({path:`/downloads/seo-about-${n}.png`});
+ const ov=await pg.evaluate(()=>document.documentElement.scrollWidth-innerWidth); ok(ov<=0,`${n}: no horizontal overflow`);
+ await pg.close()}
+console.log(`seo: ${p} passed, ${f} failed`); await b.close(); srv.kill(); process.exit(f?1:0);
