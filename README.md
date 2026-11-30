@@ -2,7 +2,7 @@
 
 Seat booking for shared rides on fixed routes in Upper Egypt (Jahina to Kawamel and back). Passengers pick a trip, pay by mobile transfer, upload the receipt, and the admin confirms. Drivers publish trips and see their wallet. The admin reviews payments, drivers, complaints and weekly payouts.
 
-Built by Taha Rizk Noreldin Abu Zaid and Ibrahim Mohamed Ali. The interface is Arabic (right to left).
+Built by Taha Rizk Noreldin Abu Zaid. The interface is Arabic (right to left).
 
 ## Live demo (GitHub Pages)
 
